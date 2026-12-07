@@ -134,7 +134,9 @@
 
     if (node instanceof HTMLImageElement) {
       processImage(node);
-    } else if (node.classList.contains("ytp-cued-thumbnail-overlay-image")) {
+      return;
+    }
+    if (node.classList.contains("ytp-cued-thumbnail-overlay-image")) {
       processOverlayElement(node);
     }
 
@@ -207,6 +209,9 @@
               ) {
                 delete target.dataset.ytfFallback;
                 target.dataset.ytfOrigSrc = currentSrc;
+                if (!target.getAttribute("srcset")) {
+                  delete target.dataset.ytfOrigSrcset;
+                }
               }
             } else if (mutation.attributeName === "srcset") {
               const currentSrcset = target.getAttribute("srcset") || "";
@@ -216,6 +221,9 @@
               ) {
                 delete target.dataset.ytfFallback;
                 target.dataset.ytfOrigSrcset = currentSrcset;
+                if (!toStartFrameUrl(target.getAttribute("src") || "")) {
+                  delete target.dataset.ytfOrigSrc;
+                }
               }
             }
             processImage(target);
@@ -282,6 +290,7 @@
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       if (!hasLoadedState) return;
+      startObserver();
       scanAllThumbnails();
     });
   }

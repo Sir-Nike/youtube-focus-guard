@@ -88,7 +88,7 @@ function renderCountdown(challenge) {
   if (remainingMs <= 0) {
     stopCountdownTimer();
     ensureCodeAndRender(challenge);
-    return;
+    return false;
   }
 
   const remainingSec = Math.ceil(remainingMs / 1000);
@@ -97,6 +97,7 @@ function renderCountdown(challenge) {
 
   countdownSecondsEl.textContent = `${remainingSec}s`;
   progressFillEl.style.width = `${elapsedPct.toFixed(1)}%`;
+  return true;
 }
 
 function ensureCodeAndRender(challenge) {
@@ -133,19 +134,24 @@ function renderState(state) {
   }
 
   const challenge = currentState.disableChallenge;
-  if (!challenge || typeof challenge.unlockAt !== "number") {
+  if (
+    !challenge ||
+    typeof challenge.unlockAt !== "number" ||
+    typeof challenge.startedAt !== "number"
+  ) {
     resetChallengeUi();
     showOnlyView(viewEnabledIdle);
     return;
   }
 
   if (Date.now() < challenge.unlockAt) {
-    showOnlyView(viewCountdown);
-    renderCountdown(challenge);
     stopCountdownTimer();
-    countdownTimer = setInterval(() => {
-      renderCountdown(challenge);
-    }, 200);
+    showOnlyView(viewCountdown);
+    if (renderCountdown(challenge)) {
+      countdownTimer = setInterval(() => {
+        renderCountdown(challenge);
+      }, 200);
+    }
   } else {
     stopCountdownTimer();
     ensureCodeAndRender(challenge);
