@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Focus Guard",
+  "version": "1.0.0",
+  "description": "Blocks YouTube Shorts, removes recommended feeds, replaces clickbait thumbnails with start-of-video frames, and requires a 30-second wait + 8-letter code to disable.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouTube Focus Guard",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

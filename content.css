@@ -1,0 +1,54 @@
+/* YouTube Focus Guard - scoped under html.ytf-enabled for instant toggling */
+
+/* 1. Block Shorts shelves, cards, players, and navigation links */
+html.ytf-enabled ytd-shorts,
+html.ytf-enabled ytd-reel-shelf-renderer,
+html.ytf-enabled ytd-rich-shelf-renderer[is-shorts],
+html.ytf-enabled grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
+html.ytf-enabled ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html.ytf-enabled ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model),
+html.ytf-enabled ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+html.ytf-enabled ytd-video-renderer:has(a[href^="/shorts/"]),
+html.ytf-enabled ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+html.ytf-enabled ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+html.ytf-enabled ytm-shorts-lockup-view-model,
+html.ytf-enabled ytm-shorts-lockup-view-model-v2,
+html.ytf-enabled ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html.ytf-enabled ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+html.ytf-enabled ytd-guide-entry-renderer:has(a[href="/shorts"]),
+html.ytf-enabled ytd-mini-guide-entry-renderer:has(a[href="/shorts"]),
+html.ytf-enabled yt-tab-shape[tab-title="Shorts"] {
+  display: none !important;
+}
+
+/* 2. Remove Home page recommended feed (show nothing) */
+html.ytf-enabled ytd-browse[page-subtype="home"] ytd-two-column-browse-results-renderer,
+html.ytf-enabled ytd-browse[page-subtype="home"] #primary,
+html.ytf-enabled ytd-browse[page-subtype="home"] #chips-wrapper,
+html.ytf-enabled ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer,
+html.ytf-enabled ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
+  display: none !important;
+}
+
+/* 3. Remove Watch page recommended sidebar & endscreens (keep #playlist and #chat-container) */
+html.ytf-enabled ytd-watch-flexy #related,
+html.ytf-enabled ytd-watch-next-secondary-results-renderer,
+html.ytf-enabled .ytp-endscreen-content,
+html.ytf-enabled .ytp-ce-element,
+html.ytf-enabled .ytp-videowall-still,
+html.ytf-enabled .ytp-fullscreen-grid,
+html.ytf-enabled .ytp-pause-overlay {
+  display: none !important;
+}
+
+/* 4. Remove recommended search suggestions dropdown & recommended shelves in search results */
+html.ytf-enabled .gstl_50.sbdd_a,
+html.ytf-enabled .sbdd_a,
+html.ytf-enabled .sbsb_a,
+html.ytf-enabled .ytSearchboxComponentSuggestionsContainer,
+html.ytf-enabled yt-searchbox [role="listbox"],
+html.ytf-enabled ytd-search ytd-shelf-renderer,
+html.ytf-enabled ytd-search ytd-horizontal-card-list-renderer,
+html.ytf-enabled ytd-search ytd-exploratory-results-renderer {
+  display: none !important;
+}

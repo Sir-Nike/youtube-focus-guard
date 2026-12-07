@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Focus Guard</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="card">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" class="logo" width="22" height="22">
+        <h1>YouTube Focus Guard</h1>
+      </div>
+      <span id="status-pill" class="pill pill-active">Active</span>
+    </header>
+
+    <!-- Disabled View -->
+    <section id="view-disabled" class="view hidden">
+      <p class="muted">
+        Protection is currently off. Shorts, recommended feeds, and regular thumbnails are visible.
+      </p>
+      <button id="btn-enable" type="button" class="btn btn-primary">
+        Enable Protection
+      </button>
+    </section>
+
+    <!-- Enabled Idle View -->
+    <section id="view-enabled-idle" class="view hidden">
+      <ul class="rules-list">
+        <li>Shorts blocked &amp; redirected</li>
+        <li>Recommended feeds &amp; search hidden</li>
+        <li>Start-frame thumbnails active</li>
+      </ul>
+      <button id="btn-start-disable" type="button" class="btn btn-danger-outline">
+        Disable Protection
+      </button>
+    </section>
+
+    <!-- Enabled Countdown View (30s) -->
+    <section id="view-countdown" class="view hidden">
+      <p class="warning-text">
+        Wait <strong id="countdown-seconds">30s</strong> before the unlock code is revealed.
+      </p>
+      <div class="progress-track" aria-hidden="true">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <p class="hint-text">
+        Take a moment to check if you actually want to disable focus mode.
+      </p>
+      <button id="btn-cancel-countdown" type="button" class="btn btn-secondary">
+        Cancel
+      </button>
+    </section>
+
+    <!-- Enabled Code Entry View -->
+    <section id="view-code" class="view hidden">
+      <p class="muted">Type this 8-letter code to disable protection:</p>
+      <div id="challenge-code" class="code-box" aria-label="Unlock code"></div>
+
+      <form id="disable-form" novalidate>
+        <input
+          id="code-input"
+          type="text"
+          maxlength="8"
+          placeholder="Enter 8-letter code"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+        >
+        <p id="code-error" class="error-text hidden" role="alert"></p>
+        <div class="actions-row">
+          <button id="btn-confirm-disable" type="submit" class="btn btn-danger">
+            Confirm Disable
+          </button>
+          <button id="btn-cancel-code" type="button" class="btn btn-secondary">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
