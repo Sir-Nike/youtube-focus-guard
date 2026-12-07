@@ -42,7 +42,6 @@ html.ytf-enabled .ytp-pause-overlay {
 }
 
 /* 4. Remove recommended search suggestions dropdown & recommended shelves in search results */
-html.ytf-enabled .gstl_50.sbdd_a,
 html.ytf-enabled .sbdd_a,
 html.ytf-enabled .sbsb_a,
 html.ytf-enabled .ytSearchboxComponentSuggestionsContainer,

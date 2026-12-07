@@ -37,7 +37,7 @@
   }
 
   function toStartFrameUrl(url) {
-    if (!url || typeof url !== "string") return null;
+    if (!url || typeof url !== "string" || !url.includes("ytimg.com/vi")) return null;
     const match = url.trim().match(THUMB_REGEX);
     if (!match) return null;
     const videoId = match[1];
@@ -54,32 +54,30 @@
     return null;
   }
 
-  function attachFallbackListener(img) {
-    if (img.dataset.ytfErrorBound === "1") return;
-    img.dataset.ytfErrorBound = "1";
-    img.addEventListener("error", () => {
-      if (!isEnabled) return;
-      if (img.dataset.ytfFallback === "1") return;
-      const hasOrigSrc = typeof img.dataset.ytfOrigSrc === "string";
-      const hasOrigSrcset = typeof img.dataset.ytfOrigSrcset === "string";
-      if (hasOrigSrc || hasOrigSrcset) {
-        img.dataset.ytfFallback = "1";
-        if (hasOrigSrc) {
-          if (img.dataset.ytfOrigSrc) {
-            img.src = img.dataset.ytfOrigSrc;
-          } else {
-            img.removeAttribute("src");
-          }
-        }
-        if (hasOrigSrcset) {
-          img.srcset = img.dataset.ytfOrigSrcset;
+  function onImageError(event) {
+    if (!isEnabled) return;
+    const img = event.target;
+    if (!img || img.nodeType !== 1 || img.tagName !== "IMG") return;
+    if (img.dataset.ytfFallback === "1") return;
+    const hasOrigSrc = typeof img.dataset.ytfOrigSrc === "string";
+    const hasOrigSrcset = typeof img.dataset.ytfOrigSrcset === "string";
+    if (hasOrigSrc || hasOrigSrcset) {
+      img.dataset.ytfFallback = "1";
+      if (hasOrigSrc) {
+        if (img.dataset.ytfOrigSrc) {
+          img.src = img.dataset.ytfOrigSrc;
+        } else {
+          img.removeAttribute("src");
         }
       }
-    });
+      if (hasOrigSrcset) {
+        img.srcset = img.dataset.ytfOrigSrcset;
+      }
+    }
   }
 
   function processImage(img) {
-    if (!isEnabled || !(img instanceof HTMLImageElement)) return;
+    if (!isEnabled || !img || img.nodeType !== 1 || img.tagName !== "IMG") return;
     if (img.dataset.ytfFallback === "1") return;
 
     const currentSrc = img.getAttribute("src") || "";
@@ -94,7 +92,6 @@
       img.dataset.ytfOrigSrcset = currentSrcset;
     }
 
-    attachFallbackListener(img);
     if (currentSrc !== rewrittenUrl) {
       img.src = rewrittenUrl;
     }
@@ -130,24 +127,38 @@
   }
 
   function processNode(node) {
-    if (!isEnabled || !(node instanceof Element)) return;
+    if (!isEnabled || !node || node.nodeType !== 1) return;
 
-    if (node instanceof HTMLImageElement) {
+    if (node.tagName === "IMG") {
       processImage(node);
       return;
     }
     if (node.classList.contains("ytp-cued-thumbnail-overlay-image")) {
       processOverlayElement(node);
+      return;
     }
+    if (node.childElementCount === 0) return;
 
-    node.querySelectorAll("img").forEach(processImage);
-    node.querySelectorAll(".ytp-cued-thumbnail-overlay-image").forEach(processOverlayElement);
+    const imgs = node.getElementsByTagName("img");
+    for (let i = 0; i < imgs.length; i++) {
+      processImage(imgs[i]);
+    }
+    const overlays = node.getElementsByClassName("ytp-cued-thumbnail-overlay-image");
+    for (let i = 0; i < overlays.length; i++) {
+      processOverlayElement(overlays[i]);
+    }
   }
 
   function scanAllThumbnails() {
     if (!isEnabled) return;
-    document.querySelectorAll("img").forEach(processImage);
-    document.querySelectorAll(".ytp-cued-thumbnail-overlay-image").forEach(processOverlayElement);
+    const imgs = document.getElementsByTagName("img");
+    for (let i = 0; i < imgs.length; i++) {
+      processImage(imgs[i]);
+    }
+    const overlays = document.getElementsByClassName("ytp-cued-thumbnail-overlay-image");
+    for (let i = 0; i < overlays.length; i++) {
+      processOverlayElement(overlays[i]);
+    }
   }
 
   function restoreAllThumbnails() {
@@ -173,13 +184,22 @@
     });
   }
 
+  function stopObserver() {
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+  }
+
   function setEnabledState(enabled) {
     isEnabled = Boolean(enabled);
     applyRootClass(isEnabled);
     if (isEnabled) {
+      startObserver();
       checkAndBlockShorts();
       scanAllThumbnails();
     } else {
+      stopObserver();
       restoreAllThumbnails();
     }
   }
@@ -200,7 +220,8 @@
           }
         } else if (mutation.type === "attributes") {
           const target = mutation.target;
-          if (target instanceof HTMLImageElement) {
+          if (!target || target.nodeType !== 1) continue;
+          if (target.tagName === "IMG") {
             if (mutation.attributeName === "src") {
               const currentSrc = target.getAttribute("src") || "";
               if (
@@ -228,7 +249,7 @@
             }
             processImage(target);
           } else if (
-            target instanceof HTMLElement &&
+            mutation.attributeName === "style" &&
             target.classList.contains("ytp-cued-thumbnail-overlay-image")
           ) {
             const bgUrl = extractBgUrl(target.style.backgroundImage);
@@ -252,17 +273,16 @@
   // Optimistically hide Shorts/recommendations via CSS at document_start to avoid flashes,
   // but wait for stored state before performing redirects or DOM rewrites.
   applyRootClass(true);
+  document.addEventListener("error", onImageError, true);
 
   chrome.storage.local.get({ enabled: true }, (data) => {
     hasLoadedState = true;
-    startObserver();
     setEnabledState(data.enabled);
   });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local" && changes.enabled) {
       hasLoadedState = true;
-      startObserver();
       setEnabledState(changes.enabled.newValue);
     }
   });
@@ -290,8 +310,10 @@
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       if (!hasLoadedState) return;
-      startObserver();
-      scanAllThumbnails();
+      if (isEnabled) {
+        startObserver();
+        scanAllThumbnails();
+      }
     });
   }
 })();

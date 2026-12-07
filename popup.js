@@ -95,7 +95,10 @@ function renderCountdown(challenge) {
   const totalMs = Math.max(1, challenge.unlockAt - challenge.startedAt);
   const elapsedPct = Math.min(100, Math.max(0, ((now - challenge.startedAt) / totalMs) * 100));
 
-  countdownSecondsEl.textContent = `${remainingSec}s`;
+  const nextText = `${remainingSec}s`;
+  if (countdownSecondsEl.textContent !== nextText) {
+    countdownSecondsEl.textContent = nextText;
+  }
   progressFillEl.style.width = `${elapsedPct.toFixed(1)}%`;
   return true;
 }
