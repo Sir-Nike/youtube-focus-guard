@@ -2,7 +2,8 @@
   const THUMB_REGEX =
     /^https?:\/\/i\d*\.ytimg\.com\/vi(?:_webp)?\/([a-zA-Z0-9_-]{11})\/(hqdefault|mqdefault|sddefault|maxresdefault|default|hq720|0)\.(jpg|webp)(?:\?.*)?$/i;
 
-  let isEnabled = true;
+  let isEnabled = false;
+  let hasLoadedState = false;
   let lastHref = window.location.href;
   let observer = null;
 
@@ -17,7 +18,8 @@
   }
 
   function isShortsPath(pathname) {
-    return pathname === "/shorts" || pathname.startsWith("/shorts/");
+    const normalized = pathname.toLowerCase();
+    return normalized === "/shorts" || normalized.startsWith("/shorts/");
   }
 
   function checkAndBlockShorts() {
@@ -30,7 +32,7 @@
           // Ignore media pause errors during redirect
         }
       });
-      window.location.replace("https://www.youtube.com/");
+      window.location.replace(`${window.location.origin}/`);
     }
   }
 
@@ -42,12 +44,14 @@
     return `https://i.ytimg.com/vi/${videoId}/hq1.jpg`;
   }
 
-  function srcsetHasMatch(srcset) {
-    if (!srcset || typeof srcset !== "string") return false;
-    return srcset.split(",").some((entry) => {
+  function getStartFrameFromSrcset(srcset) {
+    if (!srcset || typeof srcset !== "string") return null;
+    for (const entry of srcset.split(",")) {
       const candidate = entry.trim().split(/\s+/)[0];
-      return Boolean(toStartFrameUrl(candidate));
-    });
+      const match = toStartFrameUrl(candidate);
+      if (match) return match;
+    }
+    return null;
   }
 
   function attachFallbackListener(img) {
@@ -56,10 +60,18 @@
     img.addEventListener("error", () => {
       if (!isEnabled) return;
       if (img.dataset.ytfFallback === "1") return;
-      if (img.dataset.ytfOrigSrc) {
+      const hasOrigSrc = typeof img.dataset.ytfOrigSrc === "string";
+      const hasOrigSrcset = typeof img.dataset.ytfOrigSrcset === "string";
+      if (hasOrigSrc || hasOrigSrcset) {
         img.dataset.ytfFallback = "1";
-        img.src = img.dataset.ytfOrigSrc;
-        if (typeof img.dataset.ytfOrigSrcset === "string") {
+        if (hasOrigSrc) {
+          if (img.dataset.ytfOrigSrc) {
+            img.src = img.dataset.ytfOrigSrc;
+          } else {
+            img.removeAttribute("src");
+          }
+        }
+        if (hasOrigSrcset) {
           img.srcset = img.dataset.ytfOrigSrcset;
         }
       }
@@ -72,41 +84,22 @@
 
     const currentSrc = img.getAttribute("src") || "";
     const currentSrcset = img.getAttribute("srcset") || "";
-    const rewrittenSrc = toStartFrameUrl(currentSrc);
+    const rewrittenUrl = toStartFrameUrl(currentSrc) || getStartFrameFromSrcset(currentSrcset);
+    if (!rewrittenUrl) return;
 
-    if (rewrittenSrc) {
-      if (!img.dataset.ytfOrigSrc) {
-        img.dataset.ytfOrigSrc = currentSrc;
-      }
-      if (currentSrcset && typeof img.dataset.ytfOrigSrcset !== "string") {
-        img.dataset.ytfOrigSrcset = currentSrcset;
-      }
-      attachFallbackListener(img);
-      if (currentSrc !== rewrittenSrc) {
-        img.src = rewrittenSrc;
-      }
-      if (currentSrcset) {
-        img.removeAttribute("srcset");
-      }
-      return;
+    if (typeof img.dataset.ytfOrigSrc !== "string") {
+      img.dataset.ytfOrigSrc = currentSrc;
+    }
+    if (currentSrcset && typeof img.dataset.ytfOrigSrcset !== "string") {
+      img.dataset.ytfOrigSrcset = currentSrcset;
     }
 
-    if (currentSrcset && srcsetHasMatch(currentSrcset)) {
-      const firstCandidate = currentSrcset.split(",")[0].trim().split(/\s+/)[0];
-      const fallbackUrl = toStartFrameUrl(firstCandidate);
-      if (fallbackUrl) {
-        if (!img.dataset.ytfOrigSrc && currentSrc) {
-          img.dataset.ytfOrigSrc = currentSrc;
-        }
-        if (typeof img.dataset.ytfOrigSrcset !== "string") {
-          img.dataset.ytfOrigSrcset = currentSrcset;
-        }
-        attachFallbackListener(img);
-        img.removeAttribute("srcset");
-        if (currentSrc !== fallbackUrl) {
-          img.src = fallbackUrl;
-        }
-      }
+    attachFallbackListener(img);
+    if (currentSrc !== rewrittenUrl) {
+      img.src = rewrittenUrl;
+    }
+    if (currentSrcset) {
+      img.removeAttribute("srcset");
     }
   }
 
@@ -157,8 +150,12 @@
 
   function restoreAllThumbnails() {
     document.querySelectorAll("img[data-ytf-orig-src], img[data-ytf-orig-srcset]").forEach((img) => {
-      if (img.dataset.ytfOrigSrc) {
-        img.src = img.dataset.ytfOrigSrc;
+      if (typeof img.dataset.ytfOrigSrc === "string") {
+        if (img.dataset.ytfOrigSrc) {
+          img.src = img.dataset.ytfOrigSrc;
+        } else {
+          img.removeAttribute("src");
+        }
       }
       if (typeof img.dataset.ytfOrigSrcset === "string") {
         img.srcset = img.dataset.ytfOrigSrcset;
@@ -213,7 +210,11 @@
               }
             } else if (mutation.attributeName === "srcset") {
               const currentSrcset = target.getAttribute("srcset") || "";
-              if (srcsetHasMatch(currentSrcset)) {
+              if (
+                getStartFrameFromSrcset(currentSrcset) &&
+                !(target.dataset.ytfFallback === "1" && currentSrcset === target.dataset.ytfOrigSrcset)
+              ) {
+                delete target.dataset.ytfFallback;
                 target.dataset.ytfOrigSrcset = currentSrcset;
               }
             }
@@ -240,43 +241,48 @@
     });
   }
 
-  // Optimistically enable at document_start to avoid flashes, then sync from storage
+  // Optimistically hide Shorts/recommendations via CSS at document_start to avoid flashes,
+  // but wait for stored state before performing redirects or DOM rewrites.
   applyRootClass(true);
-  checkAndBlockShorts();
-  startObserver();
 
   chrome.storage.local.get({ enabled: true }, (data) => {
+    hasLoadedState = true;
+    startObserver();
     setEnabledState(data.enabled);
   });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local" && changes.enabled) {
+      hasLoadedState = true;
+      startObserver();
       setEnabledState(changes.enabled.newValue);
     }
   });
 
   window.addEventListener("yt-navigate-start", () => {
     lastHref = window.location.href;
+    if (!hasLoadedState) return;
     checkAndBlockShorts();
   });
 
   window.addEventListener("yt-navigate-finish", () => {
     lastHref = window.location.href;
+    if (!hasLoadedState) return;
     checkAndBlockShorts();
     scanAllThumbnails();
   });
 
   window.addEventListener("popstate", () => {
     lastHref = window.location.href;
+    if (!hasLoadedState) return;
     checkAndBlockShorts();
     scanAllThumbnails();
   });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
+      if (!hasLoadedState) return;
       scanAllThumbnails();
     });
-  } else {
-    scanAllThumbnails();
   }
 })();

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "YouTube Focus Guard",
   "version": "1.0.0",
-  "description": "Blocks YouTube Shorts, removes recommended feeds, replaces clickbait thumbnails with start-of-video frames, and requires a 30-second wait + 8-letter code to disable.",
+  "description": "Blocks YouTube Shorts, removes recommended feeds & search suggestions, replaces clickbait thumbnails with start-of-video frames, and requires a 30-second wait + 8-letter code to disable.",
   "permissions": ["storage"],
   "background": {
     "service_worker": "background.js"

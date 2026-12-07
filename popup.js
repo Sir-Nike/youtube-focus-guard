@@ -46,6 +46,13 @@ function stopCountdownTimer() {
   }
 }
 
+function resetChallengeUi() {
+  stopCountdownTimer();
+  codeGeneratedForUnlockAt = null;
+  clearCodeError();
+  codeInput.value = "";
+}
+
 function showOnlyView(activeView) {
   [viewDisabled, viewEnabledIdle, viewCountdown, viewCode].forEach((view) => {
     view.classList.toggle("hidden", view !== activeView);
@@ -120,20 +127,14 @@ function renderState(state) {
   setStatusPill(currentState.enabled);
 
   if (!currentState.enabled) {
-    stopCountdownTimer();
-    codeGeneratedForUnlockAt = null;
-    clearCodeError();
-    codeInput.value = "";
+    resetChallengeUi();
     showOnlyView(viewDisabled);
     return;
   }
 
   const challenge = currentState.disableChallenge;
-  if (!challenge) {
-    stopCountdownTimer();
-    codeGeneratedForUnlockAt = null;
-    clearCodeError();
-    codeInput.value = "";
+  if (!challenge || typeof challenge.unlockAt !== "number") {
+    resetChallengeUi();
     showOnlyView(viewEnabledIdle);
     return;
   }
@@ -152,24 +153,18 @@ function renderState(state) {
 }
 
 function cancelDisableChallenge() {
-  stopCountdownTimer();
-  codeGeneratedForUnlockAt = null;
-  clearCodeError();
-  codeInput.value = "";
+  resetChallengeUi();
   chrome.storage.local.set({ disableChallenge: null });
 }
 
 btnEnable.addEventListener("click", () => {
-  stopCountdownTimer();
-  codeGeneratedForUnlockAt = null;
+  resetChallengeUi();
   chrome.storage.local.set({ enabled: true, disableChallenge: null });
 });
 
 btnStartDisable.addEventListener("click", () => {
   const now = Date.now();
-  codeGeneratedForUnlockAt = null;
-  clearCodeError();
-  codeInput.value = "";
+  resetChallengeUi();
   chrome.storage.local.set({
     disableChallenge: {
       startedAt: now,
@@ -194,7 +189,12 @@ codeInput.addEventListener("input", () => {
 disableForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const challenge = currentState.disableChallenge;
-  if (!challenge || !challenge.code || Date.now() < challenge.unlockAt) {
+  if (
+    !challenge ||
+    typeof challenge.unlockAt !== "number" ||
+    !challenge.code ||
+    Date.now() < challenge.unlockAt
+  ) {
     return;
   }
 
@@ -206,10 +206,7 @@ disableForm.addEventListener("submit", (e) => {
     return;
   }
 
-  stopCountdownTimer();
-  codeGeneratedForUnlockAt = null;
-  clearCodeError();
-  codeInput.value = "";
+  resetChallengeUi();
   chrome.storage.local.set({ enabled: false, disableChallenge: null });
 });
 
